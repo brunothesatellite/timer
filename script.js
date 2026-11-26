@@ -12,7 +12,6 @@ const SIREN_DURATION = 10000; // 10s
 const WARNING_BEFORE_TRANSITION = 5; // min
 
 // ---- Etat de l'application ------------------------------------------
-let mp3Available = false; // false -> sirenne embeddee par defaut
 
 const state = {
     sessionStarted: false,
@@ -57,7 +56,6 @@ const cancelBtn = document.getElementById('cancelBtn');
 
 // ---- Audio -----------------------------------------------------------
 let audioCtx = null;
-let sirenAudio = null;   // element <audio> pour le mp3
 let currentOsc = null;   // oscillator de la square embeddee
 let currentGain = null;
 let sirenTimer = null;
@@ -70,11 +68,6 @@ function initAudio() {
 }
 
 function stopSiren() {
-    // MP3
-    if (sirenAudio) {
-        sirenAudio.pause();
-        try { sirenAudio.currentTime = 0; } catch (e) {}
-    }
     // Square embeddee
     if (currentOsc) {
         try { currentOsc.stop(); } catch (e) {}
@@ -117,42 +110,12 @@ function playEmbeddedSiren() {
     }, SIREN_DURATION);
 }
 
-function playMP3Siren() {
-    if (!sirenAudio) {
-        sirenAudio = new Audio('alarme.mp3');
-        sirenAudio.loop = false;
-        sirenAudio.addEventListener('error', () => {
-            // fallback si le mp3 est injouable
-            mp3Available = false;
-            playEmbeddedSiren();
-        });
-    }
-    sirenAudio.currentTime = 0;
-    const p = sirenAudio.play();
-    if (p && p.catch) {
-        p.catch(() => { mp3Available = false; playEmbeddedSiren(); });
-    } else {
-        state.isSirenPlaying = true;
-    }
-    sirenAudio.addEventListener('ended', () => { state.isSirenPlaying = false; }, { once: true });
-}
-
 function playSiren() {
     stopSiren();
-    if (mp3Available) playMP3Siren();
-    else playEmbeddedSiren();
+    playEmbeddedSiren();
 }
 
-// ---- Detection de la presence de alarme.mp3 --------------------------
-async function detectMp3() {
-    try {
-        const resp = await fetch('alarme.mp3', { method: 'HEAD' });
-        mp3Available = resp.ok;
-    } catch (e) {
-        // file:// ou contexte sans serveur -> on retombe sur la sirene embeddee
-        mp3Available = false;
-    }
-}
+
 
 // ---- Persistance localStorage ---------------------------------------
 function saveState() {
@@ -457,7 +420,6 @@ function bootstrap(loaded) {
 
 // ---- Initialisation --------------------------------------------------
 async function initApp() {
-    detectMp3();
     bootstrap(loadState());
 
     startBtn.addEventListener('click', () => {
