@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionnaire de Rotation - Séminaire</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h1>Rotation Séminaire</h1>
+    <p class="subtitle">Gestionnaire de temps intelligent</p>
+
+    <!-- Zone de demarrage programme (cache par defaut) -->
+    <div id="scheduleZone" class="schedule-zone hidden">
+        <div class="status-card">
+            <div class="current-phase">Session programmee</div>
+            <div id="scheduleHm" class="timer-display schedule-timer">00:00</div>
+            <div class="schedule-label">avant le debut</div>
+        </div>
+        <div class="controls">
+            <button id="cancelBtn" class="btn-cancel">Annuler la programmation</button>
+        </div>
+    </div>
+
+    <!-- Carte de status de la session -->
+    <div id="statusCard" class="status-card">
+        <div id="phaseName" class="current-phase">Pret pour le demarrage</div>
+        <div id="timer" class="timer-display">00:00</div>
+        <div id="subMessage" style="color: var(--text-muted);">Cliquez sur demarrer pour lancer la session</div>
+    </div>
+
+    <!-- Grille d'informations -->
+    <div id="infoGrid" class="info-grid">
+        <div class="info-item">
+            <div class="info-label">Atelier actuel</div>
+            <div id="currentAtelier" class="info-value">--</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Temps Restant Total</div>
+            <div id="totalRemaining" class="info-value">90:00</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">Durée Atelier</div>
+            <div id="atelierDuration" class="info-value">--</div>
+        </div>
+    </div>
+
+    <!-- Contrôles de demarrage -->
+    <div id="startControls">
+        <div class="controls">
+            <button id="startBtn" class="btn-start">Démarrer la session</button>
+            <div class="schedule-group">
+                <button id="scheduleBtn" class="btn-schedule">Démarrer à :</button>
+                <input id="timeInput" class="time-input" type="time" value="00:00">
+            </div>
+            <button id="testSirenBtn" class="btn-siren">Test Sirène</button>
+        </div>
+    </div>
+
+    <div class="progress-container">
+        <div id="progressBar" class="progress-bar"></div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
