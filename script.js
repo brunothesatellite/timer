@@ -5,9 +5,9 @@
 
 // ---- Configuration ---------------------------------------------------
 const STORAGE_KEY = 'rotationSessionData';
-const TOTAL_SESSION_MINS = 90;
-const TRANSITION_MINS = 5;
-const NUM_ATELIERS = 6;
+const TOTAL_SESSION_MINS = 20; // 90
+const TRANSITION_MINS = 5; // 5
+const NUM_ATELIERS = 6; // 6
 const SIREN_DURATION = 10000; // 10s
 const WARNING_BEFORE_TRANSITION = 5; // min
 
@@ -53,6 +53,12 @@ const timeInput = document.getElementById('timeInput');
 const scheduleZoneEl = document.getElementById('scheduleZone');
 const scheduleTimerHmEl = document.getElementById('scheduleHm');
 const cancelBtn = document.getElementById('cancelBtn');
+
+const stopControlsEl = document.getElementById('stopControls');
+const stopBtn = document.getElementById('stopBtn');
+const stopModalEl = document.getElementById('stopModal');
+const modalCancelBtn = document.getElementById('modalCancelBtn');
+const modalConfirmBtn = document.getElementById('modalConfirmBtn');
 
 // ---- Audio -----------------------------------------------------------
 let audioCtx = null;
@@ -168,6 +174,7 @@ function showSessionUI() {
     statusCardEl.classList.remove('hidden');
     infoGridEl.classList.remove('hidden');
     progressBar.style.display = '';
+    stopControlsEl.classList.remove('hidden');
     document.body.classList.remove('warning-mode');
 }
 
@@ -178,6 +185,7 @@ function showScheduleUI() {
     progressBar.style.display = 'none';
     scheduleZoneEl.classList.remove('hidden');
     scheduleBtn.classList.add('active');
+    stopControlsEl.classList.add('hidden');
     document.body.classList.remove('warning-mode');
 }
 
@@ -186,6 +194,7 @@ function showDefaultUI() {
     startControlsEl.classList.remove('hidden');
     scheduleBtn.classList.remove('active');
     timeInput.disabled = false;
+    stopControlsEl.classList.add('hidden');
     document.body.classList.remove('warning-mode');
 }
 
@@ -236,6 +245,7 @@ function tick() {
         const tempsRestantTransition = Math.max(0, (TRANSITION_MINS * 60) - tempsEcouleDepuisTransition);
 
         phaseEl.textContent = "Transition";
+        nextBtn.style.display = "block";
         timerEl.textContent = formatTime(tempsRestantTransition);
         currentAtelierEl.textContent = "--";
         atelierDurationEl.textContent = "--";
@@ -245,7 +255,6 @@ function tick() {
 
         if (tempsRestantTransition <= 0 && !state.isSirenPlaying && !state.transitionSignaled) {
             playSiren();
-            nextBtn.style.display = "block";
             state.transitionSignaled = true;
         }
 
@@ -379,6 +388,7 @@ function bootstrap(loaded) {
     timeInput.value = defaultScheduleTime();
 
     if (!loaded) {
+        resetUI();
         showDefaultUI();
         return;
     }
@@ -419,6 +429,46 @@ function bootstrap(loaded) {
 }
 
 // ---- Initialisation --------------------------------------------------
+
+// Remet l'interface dans son etat initial (avant demarrage)
+function resetUI() {
+    phaseEl.textContent = "Pret pour le demarrage";
+    timerEl.textContent = "00:00";
+    subEl.textContent = "Cliquez sur demarrer pour lancer la session";
+    subEl.style.color = 'var(--text-muted)';
+    currentAtelierEl.textContent = "--";
+    totalRemainingEl.textContent = formatTime(TOTAL_SESSION_MINS * 60);
+    atelierDurationEl.textContent = "--";
+    progressBar.style.width = "0%";
+    nextBtn.style.display = "none";
+    document.body.classList.remove('warning-mode');
+}
+
+function openStopModal() { stopModalEl.classList.remove('hidden'); }
+function closeStopModal() { stopModalEl.classList.add('hidden'); }
+
+// Annule toute la session, arrete les timers et la sirene, remet l'UI a zero
+function stopSession() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (scheduleInterval) { clearInterval(scheduleInterval); scheduleInterval = null; }
+    stopSiren();
+
+    state.sessionStarted = false;
+    state.startTime = null;
+    state.currentAtelierIndex = 0;
+    state.isTransitioning = false;
+    state.transitionStartTime = null;
+    state.atelierStartTime = null;
+    state.transitionSignaled = false;
+    state.scheduling = false;
+    state.scheduledStart = null;
+
+    resetUI();
+    saveState();
+    showDefaultUI();
+    closeStopModal();
+}
+
 async function initApp() {
     bootstrap(loadState());
 
@@ -439,6 +489,10 @@ async function initApp() {
         initAudio();
         playSiren();
     });
+
+    stopBtn.addEventListener('click', openStopModal);
+    modalCancelBtn.addEventListener('click', closeStopModal);
+    modalConfirmBtn.addEventListener('click', stopSession);
 }
 
 if (document.readyState === 'loading') {

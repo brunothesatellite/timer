@@ -40,7 +40,7 @@
         </div>
         <div class="info-item">
             <div class="info-label">Temps Restant Total</div>
-            <div id="totalRemaining" class="info-value">90:00</div>
+            <div id="totalRemaining" class="info-value"></div>
         </div>
         <div class="info-item">
             <div class="info-label">Durée Atelier</div>
@@ -58,6 +58,28 @@
                 <input id="timeInput" class="time-input" type="time" value="00:00">
             </div>
             <button id="testSirenBtn" class="btn-siren">Test Sirène</button>
+        </div>
+    </div>
+
+    <!-- Contrôles d'arret (visibles uniquement en session en cours) -->
+    <div id="stopControls" class="hidden">
+        <div class="controls">
+            <button id="stopBtn" class="btn-stop">⏹ Arrêter la session</button>
+        </div>
+    </div>
+
+    <!-- Modale de confirmation -->
+    <div id="stopModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2>Arrêter la session</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+                Vous allez tout arrêter : chronomètres, ateliers et sirène seront réinitialisés.
+                Cette action est irréversible.
+            </p>
+            <div class="controls">
+                <button id="modalCancelBtn" class="btn-siren">Annuler</button>
+                <button id="modalConfirmBtn" class="btn-cancel">Oui, arrêter</button>
+            </div>
         </div>
     </div>
 
