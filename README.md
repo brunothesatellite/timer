@@ -1,0 +1,77 @@
+# Rotation Séminaire
+
+Gestionnaire de temps pour une rotation de séminaire : ateliers, transitions, sirène, animations et mode debug.
+
+## Fonctionnalités
+
+- **6 ateliers** séparés par des **transitions de 5 minutes**.
+- **Heures de fin fixes** : un atelier démarré plus tôt dure plus longtemps ; un atelier démarré plus tard est raccourci, mais se termine toujours à l'heure planifiée.
+- Démarrage immédiat ou programmé, avec un **sélecteur d'heure au format 24 h**.
+- **Horloge actuelle** affichée en grand sous le titre, mise à jour en temps réel.
+- **Sirène de 10 secondes** à la fin de chaque atelier et de chaque pause.
+- **Annonce « Atelier x »** au démarrage de chaque atelier.
+- **Compte à rebours rouge 5 → 1** sur les 5 dernières secondes de chaque atelier.
+- **Feu d'artifice silencieux plein écran de 10 secondes** à la fin de chaque atelier, y compris le dernier.
+- Indicateurs : atelier en cours, temps restant total et durée réelle de l'atelier.
+- **Manuel d'utilisation intégré** via le bouton **?**.
+- **Mode debug** : 6 ateliers de 15 s et transitions de 15 s.
+
+## Utilisation
+
+### Démarrer une session
+
+- **Démarrer la session** : lance immédiatement l'atelier 1.
+- **Démarrer à :** : choisissez l'heure et les minutes en **24 h**, puis cliquez sur le bouton. Un compte à rebours s'affiche et la session démarre automatiquement.
+- Si l'heure est déjà passée, le démarrage est programmé pour le lendemain.
+- **Annuler la programmation** : annule le démarrage programmé.
+- **Test Sirène** : joue la sirène de fin de phase pendant 10 secondes.
+
+### Déroulement
+
+1. L'atelier démarre et « Atelier x » s'affiche en grand au centre.
+2. Le chronomètre décompte le temps restant. Dans les 5 dernières minutes, l'écran clignote en rouge avec le message « Changement d'atelier imminent ! ».
+3. Dans les 5 dernières secondes, un compte à rebours rouge **5 → 1** s'affiche.
+4. À la fin de l'atelier, la sirène et le feu d'artifice se lancent, puis la pause de 5 minutes démarre automatiquement. Pour le dernier atelier, la session se termine directement avec le feu d'artifice.
+5. Le bouton **« Lancer l'atelier suivant ➔ »** apparaît dès le début de la pause : il permet de l'écourter.
+6. À la fin de la pause, la sirène retentit et l'écran clignote. L'atelier suivant ne démarre pas tout seul : cliquez sur **« Lancer l'atelier suivant ➔ »**.
+7. Le temps total continue de s'écouler pendant les pauses et l'attente. Chaque atelier conserve son heure de fin planifiée : démarré plus tôt, il dure plus longtemps ; démarré plus tard, il dure moins longtemps. Les ateliers suivants ne sont pas décalés.
+8. À la fin du temps total, l'écran affiche « Séminaire Terminé » et le bouton de départ devient « Recommencer ».
+
+### Arrêter ou reprendre
+
+- **Arrêter la session** : demande une confirmation, puis réinitialise les chronomètres, les ateliers, la programmation et la sirène. Cette action est irréversible.
+- **Rafraîchissement** : la progression est enregistrée dans le navigateur. Recharger la page reprend la session au bon moment.
+- **Fermeture de l'onglet** : la session n'est pas mise en pause. Le temps continue de s'écouler et la reprise tient compte du temps écoulé.
+
+### Mode debug
+
+- Le bouton **Debug 15s**, en bas à droite, lance une session de test courte : **6 ateliers de 15 secondes** et **5 transitions de 15 secondes** (2 min 45 au total).
+- Il est désactivé dès qu'une session est en cours, puis réactivé à la fin ou après un arrêt.
+- Ce mode est réservé aux tests de l'enchaînement.
+
+## Configuration
+
+Les paramètres sont définis par les constantes en haut de [`script.js`](script.js) :
+
+- `TOTAL_SESSION_MINS` : durée totale de la session (90 minutes) ;
+- `TRANSITION_MINS` : durée d'une transition (5 minutes) ;
+- `NUM_ATELIERS` : nombre d'ateliers (6) ;
+- `WARNING_BEFORE_TRANSITION` : avertissement avant la fin d'un atelier (5 minutes) ;
+- `SIREN_DURATION` : durée de la sirène (10 secondes).
+
+La durée totale doit rester supérieure au cumul des pauses (5 × 5 minutes) pour que les 6 ateliers disposent d'une durée utile.
+
+## Déploiement
+
+Application **100 % statique**, sans build ni dépendance serveur. Servez `index.html`, `script.js` et `style.css` depuis un serveur HTTP statique, ou ouvrez `index.html` dans un navigateur.
+
+L'archive de déploiement est disponible dans la release GitHub du projet.
+
+## Structure
+
+```text
+index.html
+script.js
+style.css
+README.md
+```
