@@ -1,17 +1,40 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestionnaire de Rotation - Séminaire</title>
+    <!-- Favicon integre : chronometre SVG, aucun fichier externe -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1320'/%3E%3Ccircle cx='32' cy='36' r='19' fill='%23121b2b' stroke='%233b82f6' stroke-width='4'/%3E%3Crect x='26' y='5' width='12' height='6' rx='3' fill='%23f59e0b'/%3E%3Crect x='29.5' y='11' width='5' height='8' rx='2.5' fill='%23f59e0b'/%3E%3Cpath d='M43 19l5-5' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M32 36V25M32 36l9 6' stroke='%23eef2f8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='36' r='2.5' fill='%23eef2f8'/%3E%3C/svg%3E">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<div class="top-actions">
+    <label class="easter-switch" title="Easter egg : The Final Countdown">
+        <input id="easterEggToggle" type="checkbox" aria-label="Activer le mode The Final Countdown">
+        <span class="easter-switch-track" aria-hidden="true"><span class="easter-switch-knob"></span></span>
+        <span class="easter-switch-text" aria-hidden="true"></span>
+    </label>
+    <button id="helpBtn" class="btn-help" type="button" aria-label="Ouvrir le manuel d'utilisation" aria-haspopup="dialog" title="Manuel d'utilisation">?</button>
+</div>
+
+<canvas id="fireworksCanvas" class="fireworks-canvas hidden" aria-hidden="true"></canvas>
+
+<div id="atelierSplash" class="atelier-splash hidden" aria-hidden="true">
+    <span id="atelierSplashText" class="atelier-splash-text"></span>
+</div>
+
 <div class="container">
     <h1>Rotation Séminaire</h1>
     <p class="subtitle">Gestionnaire de temps intelligent</p>
+
+    <!-- Heure actuelle en grand, format 24 h -->
+    <div class="current-clock-wrap">
+        <div class="current-clock-label">Heure actuelle</div>
+        <div id="currentClock" class="current-clock" aria-label="Heure actuelle, format 24 heures">--:--</div>
+    </div>
 
     <!-- Zone de demarrage programme (cache par defaut) -->
     <div id="scheduleZone" class="schedule-zone hidden">
@@ -52,10 +75,17 @@
     <div id="startControls">
         <div class="controls">
             <button id="startBtn" class="btn-start">Démarrer la session</button>
-            <button id="nextBtn" class="btn-next">Lancer l'atelier suivant ➔</button>
             <div class="schedule-group">
                 <button id="scheduleBtn" class="btn-schedule">Démarrer à :</button>
-                <input id="timeInput" class="time-input" type="time" value="00:00">
+                <div class="time-select">
+                    <select id="timeHour" class="time-input" aria-label="Heure (24 h)"></select>
+                    <span class="time-separator" aria-hidden="true">:</span>
+                    <select id="timeMinute" class="time-input" aria-label="Minutes"></select>
+                    <svg class="time-clock-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+                        <path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                </div>
             </div>
             <button id="testSirenBtn" class="btn-siren">Test Sirène</button>
         </div>
@@ -68,12 +98,19 @@
         </div>
     </div>
 
+    <!-- Contrôles d'avancement vers l'atelier suivant (visibles uniquement pendant la transition) -->
+    <div id="nextControls" class="hidden">
+        <div class="controls">
+            <button id="nextBtn" class="btn-next">Lancer l'atelier suivant ➔</button>
+        </div>
+    </div>
+
     <!-- Modale de confirmation -->
     <div id="stopModal" class="modal-overlay hidden">
         <div class="modal-card">
             <h2>Arrêter la session</h2>
             <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
-                Vous allez tout arrêter : chronomètres, ateliers et sirène seront réinitialisés.
+                Allez tout arrêter : chronomètres, ateliers et sirène seront réinitialisés.
                 Cette action est irréversible.
             </p>
             <div class="controls">
@@ -85,6 +122,83 @@
 
     <div class="progress-container">
         <div id="progressBar" class="progress-bar"></div>
+    </div>
+</div>
+
+<button id="debugBtn" class="btn-debug" type="button" title="Test rapide : 6 ateliers de 15 s, transitions de 15 s">Debug 15s</button>
+
+<!-- Manuel d'utilisation (ouvert par le bouton ? en haut à droite) -->
+<div id="helpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card help-card">
+        <div class="help-header">
+            <div>
+                <h2 id="helpTitle">Manuel d’utilisation</h2>
+                <p class="help-subtitle">Rotation Séminaire — guide rapide</p>
+            </div>
+            <button id="helpCloseIcon" class="btn-help-close" type="button" aria-label="Fermer le manuel">×</button>
+        </div>
+
+        <div class="help-content">
+            <h3>1. Principe</h3>
+            <p>L’application organise une rotation de <strong>6 ateliers</strong> séparés par des <strong>pauses de 5 minutes</strong>. Le planning initial fixe l’heure de fin de chaque atelier. La durée réelle dépend de l’heure de démarrage : un atelier démarré plus tôt dure plus longtemps, un atelier démarré plus tard dure moins longtemps, mais il se termine toujours à l’heure prévue.</p>
+            <p>Le grand chronomètre affiche le temps restant de la phase en cours. Les trois indicateurs présentent l’atelier actuel, le temps restant total et la durée réelle de l’atelier en cours. Cette durée est déterminée au démarrage (heure de fin planifiée − heure de démarrage) et ne change plus ensuite.</p>
+            <p>Sous le titre, l’heure actuelle est affichée en grand au format 24 h et se met à jour automatiquement.</p>
+
+            <h3>2. Démarrer la session</h3>
+            <ul>
+                <li><strong>Démarrer la session</strong> : lance immédiatement l’atelier 1.</li>
+                <li><strong>Démarrer à :</strong> choisissez l’heure et les minutes (format 24 h), puis cliquez sur le bouton. Un compte à rebours s’affiche et la session démarre automatiquement à l’heure choisie.</li>
+                <li>Si l’heure est déjà passée, le démarrage est programmé pour le lendemain.</li>
+                <li><strong>Annuler la programmation</strong> : annule le démarrage programmé.</li>
+                <li><strong>Test Sirène</strong> : joue la sonnerie de fin de phase pendant 10 secondes.</li>
+            </ul>
+
+            <h3>3. Déroulement</h3>
+            <ul>
+                <li><strong>Démarrage d’un atelier :</strong> « Atelier x » s’affiche en grand au centre de la page pendant quelques secondes.</li>
+                <li><strong>Atelier :</strong> le chronomètre décompte le temps de l’atelier. Dans les 5 dernières minutes, l’écran clignote en rouge avec le message « Changement d’atelier imminent ! ».</li>
+                <li><strong>Dernières 5 secondes :</strong> un compte à rebours rouge 5 → 1 s’affiche en grand au centre de la page avant la transition (et avant l’écran de fin pour le dernier atelier).</li>
+                <li><strong>Fin d’atelier :</strong> la sirène retentit 10 secondes et un feu d’artifice silencieux de 10 secondes s’affiche en plein écran, puis la pause de 5 minutes démarre automatiquement. Pour le dernier atelier, la session se termine directement avec le feu d’artifice.</li>
+                <li><strong>Pause :</strong> le bouton <strong>« Lancer l’atelier suivant ➔ »</strong> apparaît dès le début de la pause. Utilisez-le pour écourter la pause.</li>
+                <li><strong>Fin de pause (si elle n’est pas écourtée) :</strong> la sirène retentit 10 secondes et l’écran clignote. L’atelier suivant ne démarre pas tout seul : cliquez sur <strong>« Lancer l’atelier suivant ➔ »</strong>.</li>
+                <li><strong>Fin de session :</strong> à la fin du temps total, l’écran affiche « Séminaire Terminé » et le bouton de départ devient « Recommencer ».</li>
+            </ul>
+            <p>Le temps total continue de s’écouler pendant les pauses et tant que vous n’avez pas lancé l’atelier suivant. Chaque atelier conserve l’heure de fin prévue au planning initial : démarré plus tôt, il dure plus longtemps ; démarré plus tard, il dure moins longtemps. Les ateliers suivants ne sont pas décalés.</p>
+
+            <h3>4. La sirène</h3>
+            <ul>
+                <li>Elle est jouée automatiquement à la fin de chaque atelier et de chaque pause menée à son terme, sauf à la toute fin de la session.</li>
+                <li>Elle dure <strong>10 secondes au total</strong> et enchaîne quatre boucles du même motif.</li>
+                <li>Le bouton <strong>Test Sirène</strong> permet de l’écouter à l’avance.</li>
+                <li>Elle s’arrête immédiatement si vous lancez l’atelier suivant ou arrêtez la session.</li>
+                <li>Le son est activé par le premier clic sur <strong>« Démarrer la session »</strong>, <strong>« Démarrer à »</strong> ou <strong>« Test Sirène »</strong>.</li>
+            </ul>
+
+            <h3>5. Arrêter ou reprendre</h3>
+            <ul>
+                <li><strong>Arrêter la session :</strong> demande une confirmation, puis réinitialise les chronomètres, les ateliers, la programmation et la sirène. Cette action est irréversible.</li>
+                <li><strong>Rafraîchissement :</strong> la progression est enregistrée dans le navigateur. Recharger la page reprend la session au bon moment.</li>
+                <li><strong>Fermeture de l’onglet :</strong> la session n’est pas mise en pause. Le temps continue de s’écouler et la reprise tient compte du temps écoulé.</li>
+            </ul>
+
+            <h3>6. Bon à savoir</h3>
+            <ul>
+                <li>La barre de progression du bas montre l’avancement de la phase en cours (atelier ou pause), pas celui de la session entière.</li>
+                <li>Si vous restez sur l’écran de fin de pause sans cliquer, l’application attend et le temps total continue de diminuer.</li>
+                <li>Prendre de l’avance sur une transition allonge l’atelier suivant ; prendre du retard le raccourcit. Les ateliers suivants restent sur le planning initial.</li>
+                <li>Le bouton <strong>?</strong> en haut à droite permet de rouvrir ce manuel à tout moment.</li>
+            </ul>
+            <p><strong>Exemple concret :</strong> dans le planning de 90 minutes, l’atelier 2 est prévu de 15:50 à 26:40. Si vous le lancez à 12:00 (transition 1 écourtée), il finit quand même à 26:40 : il dure 14:40. Si vous le lancez à 20:00, il finit toujours à 26:40 : il dure 6:40. Dans les deux cas, la transition 2 reste prévue à 26:40 et l’atelier 3 à 31:40. Seul l’atelier dont l’heure de démarrage change voit sa durée s’ajuster ; les suivants restent sur le planning initial.</p>
+
+            <h3>7. Pour l’organisateur</h3>
+            <p>Les paramètres (durée totale, nombre d’ateliers, durée des pauses, avertissement et sirène) sont définis par les constantes en haut de <code>script.js</code>. La configuration actuelle comporte 6 ateliers, des pauses de 5 minutes, un avertissement 5 minutes avant la fin d’un atelier et une sirène de 10 secondes.</p>
+            <p>La durée totale doit rester supérieure au cumul des pauses (5 × 5 minutes) pour que les 6 ateliers disposent d’une durée utile.</p>
+            <p>Le bouton <strong>Debug 15s</strong>, en bas à droite, lance une session de test courte : 6 ateliers de 15 secondes et des transitions de 15 secondes. Il est désactivé dès qu’une session est en cours.</p>
+        </div>
+
+        <div class="help-footer">
+            <button id="helpCloseBtn" class="btn-siren" type="button">Fermer</button>
+        </div>
     </div>
 </div>
 
