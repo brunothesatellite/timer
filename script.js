@@ -1059,6 +1059,7 @@ function stopSession() {
 }
 
 async function initApp() {
+    applyConfig(); // <-- Ajouter cette ligne
     fillTimeSelectors();
     bootstrap(loadState());
     startCurrentClock();
@@ -1122,4 +1123,18 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);
 } else {
     initApp();
+}
+
+function applyConfig() {
+    const config = window.APP_CONFIG || {};
+    const titleEl = document.querySelector('h1');
+    const subtitleEl = document.querySelector('p.subtitle');
+
+    if (titleEl && config.title) {
+        titleEl.textContent = config.title;
+        document.title = `${config.title} - Gestionnaire`; // Met aussi à jour l'onglet du navigateur
+    }
+    if (subtitleEl && config.subtitle) {
+        subtitleEl.textContent = config.subtitle;
+    }
 }
