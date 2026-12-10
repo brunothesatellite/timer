@@ -4,27 +4,38 @@
    ===================================================================== */
 
 // ---- Configuration ---------------------------------------------------
+const APP_CONFIG = window.APP_CONFIG || {};
+
+function configNumber(value, fallback, min = 0) {
+    const number = Number(value);
+    return Number.isFinite(number) && number >= min ? number : fallback;
+}
+
 const STORAGE_KEY = 'rotationSessionData';
-const TOTAL_SESSION_MINS = 90; // 90
-const TRANSITION_MINS = 5; // 5
-const NUM_ATELIERS = 6; // 6
-const SIREN_DURATION = 10000; // 10s
-const WARNING_BEFORE_TRANSITION = 5; // min
+const TOTAL_SESSION_MINS = configNumber(APP_CONFIG.totalSessionMins, 90, 1);
+const TRANSITION_MINS = configNumber(APP_CONFIG.transitionMins, 5, 0);
+const NUM_ATELIERS = Math.max(1, Math.round(configNumber(APP_CONFIG.numAteliers, 6, 1)));
+const SIREN_DURATION = configNumber(APP_CONFIG.sirenDurationMs, 10000, 100);
+const WARNING_BEFORE_TRANSITION = configNumber(APP_CONFIG.warningBeforeTransitionMins, 5, 0);
 const FIREWORKS_DURATION = 10000; // 10s
 const ATELIER_COUNTDOWN_SECS = 5; // compte a rebours avant la transition
-const DEFAULT_SCHEDULE_TIME = '09:50'; // heure proposee par defaut
+const DEFAULT_SCHEDULE_TIME = typeof APP_CONFIG.defaultScheduleTime === 'string'
+    && APP_CONFIG.defaultScheduleTime.trim()
+    ? APP_CONFIG.defaultScheduleTime.trim()
+    : '09:50'; // heure proposee par defaut
 
 // Duree de reference d'un atelier dans le planning initial (ateliers de meme duree).
-// Sert a calculer les heures de fin fixes de chaque atelier.
+// Chaque atelier est suivi d'une transition, y compris le dernier.
 const BASE_ATELIER_SECS = Math.max(
     1,
-    (TOTAL_SESSION_MINS * 60 - (NUM_ATELIERS - 1) * TRANSITION_MINS * 60) / NUM_ATELIERS
+    (TOTAL_SESSION_MINS * 60 - NUM_ATELIERS * TRANSITION_MINS * 60) / NUM_ATELIERS
 );
 
-// Mode debug : 6 ateliers de 15 s separes par 5 transitions de 15 s.
-const DEBUG_ATELIER_SECS = 15;
-const DEBUG_TRANSITION_SECS = 15;
-const DEBUG_NUM_ATELIERS = 6;
+// Mode debug : durees configurables dans conf.js.
+const DEBUG_ATELIER_SECS = configNumber(APP_CONFIG.debugAtelierSecs, 15, 1);
+const DEBUG_TRANSITION_SECS = configNumber(APP_CONFIG.debugTransitionSecs, 15, 0);
+const DEBUG_NUM_ATELIERS = Math.max(1, Math.round(configNumber(APP_CONFIG.debugNumAteliers, 6, 1)));
+const DEBUG_WARNING_SECS = configNumber(APP_CONFIG.debugWarningSecs, 5, 0);
 
 const NORMAL_PLAN = {
     debug: false,
@@ -36,12 +47,11 @@ const NORMAL_PLAN = {
 };
 const DEBUG_PLAN = {
     debug: true,
-    totalSecs: DEBUG_NUM_ATELIERS * DEBUG_ATELIER_SECS
-        + (DEBUG_NUM_ATELIERS - 1) * DEBUG_TRANSITION_SECS,
+    totalSecs: DEBUG_NUM_ATELIERS * (DEBUG_ATELIER_SECS + DEBUG_TRANSITION_SECS),
     transitionSecs: DEBUG_TRANSITION_SECS,
     numAteliers: DEBUG_NUM_ATELIERS,
     baseAtelierSecs: DEBUG_ATELIER_SECS,
-    warningSecs: 5
+    warningSecs: DEBUG_WARNING_SECS
 };
 let currentPlan = NORMAL_PLAN;
 
@@ -67,6 +77,10 @@ let scheduleInterval = null;
 let clockInterval = null;
 let lastClockText = '';
 let sessionActive = false;
+let timelineInterval = null;
+let timelineZonesData = [];
+let timelineStateKey = null;
+let timelineLastNow = '';
 
 const BG_FILTER_STORAGE_KEY = 'backgroundFilterOpacity';
 const BG_FILTER_BASE_A = 0.82;
@@ -110,6 +124,13 @@ const appMenuEl = document.getElementById('appMenu');
 const topActionsEl = document.querySelector('.top-actions');
 const bgFilterSlider = document.getElementById('bgFilterSlider');
 const bgFilterValue = document.getElementById('bgFilterValue');
+
+const timelineBar = document.getElementById('timelineBar');
+const timelineViewport = document.getElementById('timelineViewport');
+const timelineTrack = document.getElementById('timelineTrack');
+const timelineZones = document.getElementById('timelineZones');
+const timelineCursor = document.getElementById('timelineCursor');
+const timelineNow = document.getElementById('timelineNow');
 
 const helpBtn = document.getElementById('helpBtn');
 const helpModalEl = document.getElementById('helpModal');
@@ -683,6 +704,7 @@ function showSessionUI() {
 }
 
 function showScheduleUI() {
+    hideTimeline();
     startControlsEl.classList.add('hidden');
     statusCardEl.classList.add('hidden');
     infoGridEl.classList.add('hidden');
@@ -694,6 +716,7 @@ function showScheduleUI() {
 }
 
 function showDefaultUI() {
+    hideTimeline();
     scheduleZoneEl.classList.add('hidden');
     startControlsEl.classList.remove('hidden');
     statusCardEl.classList.remove('hidden');
@@ -711,6 +734,163 @@ function setSessionActive(active) {
     sessionActive = !!active;
     stopBtn.disabled = !sessionActive;
     testSirenBtn.disabled = sessionActive;
+}
+
+// ---- Frise chronologique --------------------------------------------
+function timelineUsesSeconds() {
+    return currentPlan.debug
+        || currentPlan.transitionSecs < 60
+        || currentPlan.baseAtelierSecs % 60 !== 0
+        || currentPlan.totalSecs % 60 !== 0;
+}
+
+function formatTimelineClock(timestamp) {
+    const date = new Date(timestamp);
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    if (!timelineUsesSeconds()) return `${hh}:${mm}`;
+    const ss = String(date.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+}
+
+function isTimelineZoneCurrent(zone) {
+    if (!sessionActive) return false;
+    return state.isTransitioning
+        ? zone.type === 'transition' && zone.index === state.currentAtelierIndex
+        : zone.type === 'atelier' && zone.index === state.currentAtelierIndex;
+}
+
+function isTimelineZoneComplete(zone) {
+    if (!sessionActive) return false;
+    if (zone.type === 'atelier') {
+        return zone.index < state.currentAtelierIndex
+            || (zone.index === state.currentAtelierIndex && state.isTransitioning);
+    }
+    return zone.index < state.currentAtelierIndex;
+}
+
+function updateTimelineClasses() {
+    timelineZonesData.forEach((zone) => {
+        const current = isTimelineZoneCurrent(zone);
+        const complete = isTimelineZoneComplete(zone);
+        zone.el.classList.toggle('is-current', current);
+        zone.el.classList.toggle('is-complete', complete && !current);
+    });
+}
+
+function updateTimeline() {
+    if (!sessionActive || timelineBar.classList.contains('hidden') || !state.startTime) return;
+
+    const now = Date.now();
+    const totalMs = currentPlan.totalSecs * 1000;
+    const progress = totalMs > 0
+        ? Math.min(1, Math.max(0, (now - state.startTime) / totalMs))
+        : 0;
+
+    timelineCursor.style.left = `${(progress * 100).toFixed(4)}%`;
+
+    const nowText = formatTimelineClock(now);
+    if (nowText !== timelineLastNow) {
+        timelineLastNow = nowText;
+        timelineNow.textContent = nowText;
+    }
+
+    const stateKey = `${sessionActive ? 1 : 0}:${state.currentAtelierIndex}:${state.isTransitioning ? 1 : 0}`;
+    if (stateKey !== timelineStateKey) {
+        timelineStateKey = stateKey;
+        updateTimelineClasses();
+    }
+
+    const trackWidth = timelineTrack.clientWidth || 0;
+    const viewWidth = timelineViewport.clientWidth || 0;
+    if (trackWidth > viewWidth && viewWidth > 0) {
+        const cursorX = progress * trackWidth;
+        const scrollLeft = timelineViewport.scrollLeft || 0;
+        const margin = 60;
+        if (cursorX < scrollLeft + margin) {
+            timelineViewport.scrollLeft = Math.max(0, cursorX - margin);
+        } else if (cursorX > scrollLeft + viewWidth - margin) {
+            timelineViewport.scrollLeft = Math.min(trackWidth - viewWidth, cursorX - viewWidth + margin);
+        }
+    }
+}
+
+function addTimelineZone(type, index, startMs, endMs) {
+    const totalMs = currentPlan.totalSecs * 1000;
+    const widthPct = totalMs > 0 ? ((endMs - startMs) / totalMs) * 100 : 0;
+
+    const zoneEl = document.createElement('div');
+    zoneEl.className = `timeline-zone is-${type}`;
+    zoneEl.style.flexBasis = `${widthPct.toFixed(4)}%`;
+    zoneEl.title = `${type === 'atelier' ? 'Atelier' : 'Transition'} ${index + 1} : `
+        + `${formatTimelineClock(startMs)} → ${formatTimelineClock(endMs)}`;
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'tz-name';
+    nameEl.textContent = `${type === 'atelier' ? 'Atelier' : 'Transition'} ${index + 1}`;
+
+    const timesEl = document.createElement('span');
+    timesEl.className = 'tz-times';
+    const startEl = document.createElement('span');
+    startEl.textContent = formatTimelineClock(startMs);
+    const sepEl = document.createElement('span');
+    sepEl.className = 'tz-sep';
+    sepEl.textContent = '→';
+    const endEl = document.createElement('span');
+    endEl.textContent = formatTimelineClock(endMs);
+    timesEl.appendChild(startEl);
+    timesEl.appendChild(sepEl);
+    timesEl.appendChild(endEl);
+
+    zoneEl.appendChild(nameEl);
+    zoneEl.appendChild(timesEl);
+    timelineZones.appendChild(zoneEl);
+    timelineZonesData.push({ type, index, el: zoneEl, startMs, endMs });
+}
+
+function buildTimeline() {
+    timelineZonesData = [];
+    timelineZones.innerHTML = '';
+    timelineStateKey = null;
+    timelineLastNow = '';
+
+    if (!state.startTime || currentPlan.totalSecs <= 0) return;
+
+    const numAteliers = currentPlan.numAteliers;
+    const baseSecs = currentPlan.baseAtelierSecs;
+    const transitionSecs = currentPlan.transitionSecs;
+    const start = state.startTime;
+
+    for (let i = 0; i < numAteliers; i++) {
+        const atelierStartMs = start + i * (baseSecs + transitionSecs) * 1000;
+        const atelierEndMs = atelierStartMs + baseSecs * 1000;
+        addTimelineZone('atelier', i, atelierStartMs, atelierEndMs);
+
+        const transitionStartMs = atelierEndMs;
+        const transitionEndMs = transitionStartMs + transitionSecs * 1000;
+        addTimelineZone('transition', i, transitionStartMs, transitionEndMs);
+    }
+
+    updateTimelineClasses();
+}
+
+function showTimeline() {
+    timelineBar.classList.remove('hidden');
+    document.body.classList.add('timeline-open');
+    buildTimeline();
+    updateTimeline();
+
+    if (timelineInterval) clearInterval(timelineInterval);
+    timelineInterval = setInterval(updateTimeline, 250);
+}
+
+function hideTimeline() {
+    if (timelineInterval) { clearInterval(timelineInterval); timelineInterval = null; }
+    timelineBar.classList.add('hidden');
+    document.body.classList.remove('timeline-open');
+    timelineZonesData = [];
+    timelineStateKey = null;
+    timelineLastNow = '';
 }
 
 // Affiche/cache le bouton "atelier suivant" : on toggle la classe .hidden du contenaire parent
@@ -788,13 +968,16 @@ function tick() {
         // MODE TRANSITION
         const tempsEcouleDepuisTransition = (now - state.transitionStartTime) / 1000;
         const tempsRestantTransition = Math.max(0, currentPlan.transitionSecs - tempsEcouleDepuisTransition);
+        const isFinalTransition = state.currentAtelierIndex >= currentPlan.numAteliers - 1;
 
-        phaseEl.textContent = "Transition";
+        phaseEl.textContent = isFinalTransition ? "Transition finale" : "Transition";
         showNextControls();
         timerEl.textContent = formatTime(tempsRestantTransition);
         currentAtelierEl.textContent = "--";
         atelierDurationEl.textContent = "--";
-        subEl.textContent = "Préparez le prochain atelier...";
+        subEl.textContent = isFinalTransition
+            ? "Dernière transition avant la fin de session..."
+            : "Préparez le prochain atelier...";
         subEl.style.color = 'var(--accent)';
         progressBar.style.width = `${Math.min(100, (tempsEcouleDepuisTransition / Math.max(1, currentPlan.transitionSecs)) * 100)}%`;
 
@@ -838,6 +1021,7 @@ function startSession(plan = NORMAL_PLAN) {
     hideNextControls();
     saveState();
     showSessionUI();
+    showTimeline();
     showAtelierSplash(0);
 
     if (timerInterval) clearInterval(timerInterval);
@@ -928,6 +1112,7 @@ function finishSession(withFireworks = false) {
     stopSiren();
     debugBtn.disabled = false;
     setSessionActive(false);
+    hideTimeline();
     hideAtelierSplash();
     if (withFireworks) startFireworks();
     phaseEl.textContent = "Séminaire Terminé";
@@ -993,6 +1178,7 @@ function bootstrap(loaded) {
         if (state.isTransitioning && state.transitionSignaled) {
             showNextControls();
         }
+        showTimeline();
         if (timerInterval) clearInterval(timerInterval);
         timerInterval = setInterval(tick, 1000);
         tick();
@@ -1122,6 +1308,7 @@ function stopSession() {
     closeAppMenu();
     stopSiren();
     stopFireworks();
+    hideTimeline();
     hideAtelierSplash();
     debugBtn.disabled = false;
     setSessionActive(false);

@@ -136,6 +136,29 @@
     </div>
 </div>
 
+<!-- Frise chronologique de session -->
+<section id="timelineBar" class="timeline-bar hidden" aria-label="Frise chronologique de la session">
+    <div class="timeline-inner">
+        <div class="timeline-head">
+            <span class="timeline-title">Déroulé de la session</span>
+            <div class="timeline-meta">
+                <span id="timelineNow" class="timeline-now">--:--</span>
+                <div class="timeline-legend" aria-hidden="true">
+                    <span class="legend-item"><span class="legend-dot atelier"></span>Atelier</span>
+                    <span class="legend-item"><span class="legend-dot transition"></span>Transition</span>
+                    <span class="legend-item"><span class="legend-dot done"></span>Terminé</span>
+                </div>
+            </div>
+        </div>
+        <div id="timelineViewport" class="timeline-viewport">
+            <div id="timelineTrack" class="timeline-track">
+                <div id="timelineZones" class="timeline-zones"></div>
+                <div id="timelineCursor" class="timeline-cursor" aria-hidden="true"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- Manuel d'utilisation (ouvert depuis le menu ☰ en haut à droite) -->
 <div id="helpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="modal-card help-card">
@@ -149,7 +172,7 @@
 
         <div class="help-content">
             <h3>1. Principe</h3>
-            <p>L’application organise une rotation de <strong>6 ateliers</strong> séparés par des <strong>pauses de 5 minutes</strong>. Le planning initial fixe l’heure de fin de chaque atelier. La durée réelle dépend de l’heure de démarrage : un atelier démarré plus tôt dure plus longtemps, un atelier démarré plus tard dure moins longtemps, mais il se termine toujours à l’heure prévue.</p>
+            <p>L’application organise une rotation de <strong>6 ateliers</strong>, chacun suivi d’une <strong>transition de 5 minutes</strong>, y compris le dernier atelier. Le planning initial fixe l’heure de fin de chaque atelier. La durée réelle dépend de l’heure de démarrage : un atelier démarré plus tôt dure plus longtemps, un atelier démarré plus tard dure moins longtemps, mais il se termine toujours à l’heure prévue.</p>
             <p>Le grand chronomètre affiche le temps restant de la phase en cours. Les trois indicateurs présentent l’atelier actuel, le temps restant total et la durée réelle de l’atelier en cours. Cette durée est déterminée au démarrage (heure de fin planifiée − heure de démarrage) et ne change plus ensuite.</p>
             <p>Sous le titre, l’heure actuelle est affichée en grand au format 24 h et se met à jour automatiquement.</p>
 
@@ -166,11 +189,12 @@
             <ul>
                 <li><strong>Démarrage d’un atelier :</strong> « Atelier x » s’affiche en grand au centre de la page pendant quelques secondes.</li>
                 <li><strong>Atelier :</strong> le chronomètre décompte le temps de l’atelier. Dans les 5 dernières minutes, l’écran clignote en rouge avec le message « Changement d’atelier imminent ! ».</li>
-                <li><strong>Dernières 5 secondes :</strong> un compte à rebours rouge 5 → 1 s’affiche en grand au centre de la page avant la transition (et avant l’écran de fin pour le dernier atelier).</li>
-                <li><strong>Fin d’atelier :</strong> la sirène retentit 10 secondes et un feu d’artifice silencieux de 10 secondes s’affiche en plein écran, puis la pause de 5 minutes démarre automatiquement. Pour le dernier atelier, la session se termine directement avec le feu d’artifice.</li>
-                <li><strong>Pause :</strong> le bouton <strong>« Lancer l’atelier suivant ➔ »</strong> apparaît dès le début de la pause. Utilisez-le pour écourter la pause.</li>
-                <li><strong>Fin de pause (si elle n’est pas écourtée) :</strong> la sirène retentit 10 secondes et l’écran clignote. L’atelier suivant ne démarre pas tout seul : cliquez sur <strong>« Lancer l’atelier suivant ➔ »</strong>.</li>
+                <li><strong>Dernières 5 secondes :</strong> un compte à rebours rouge 5 → 1 s’affiche en grand au centre de la page avant la transition, y compris la dernière.</li>
+                <li><strong>Fin d’atelier :</strong> la sirène retentit 10 secondes et un feu d’artifice silencieux de 10 secondes s’affiche en plein écran, puis la transition de 5 minutes démarre automatiquement. Chaque atelier est suivi d’une transition, y compris le dernier : après le feu d’artifice du dernier atelier, la transition finale mène à l’écran de fin.</li>
+                <li><strong>Pause :</strong> le bouton <strong>« Lancer l’atelier suivant ➔ »</strong> apparaît dès le début de la pause, sauf pour la dernière transition. Utilisez-le pour écourter la pause.</li>
+                <li><strong>Fin de pause (si elle n’est pas écourtée) :</strong> la sirène retentit 10 secondes et l’écran clignote. L’atelier suivant ne démarre pas tout seul : cliquez sur <strong>« Lancer l’atelier suivant ➔ »</strong>. Pour la dernière transition, l’écran de fin s’affiche à la fin du temps total.</li>
                 <li><strong>Fin de session :</strong> à la fin du temps total, l’écran affiche « Séminaire Terminé » et le bouton de départ devient « Recommencer ».</li>
+                <li><strong>Frise de session :</strong> en bas de la page, une frise affiche tous les ateliers et transitions avec leurs heures de début et de fin. Les zones terminées sont grisées et un curseur rouge indique l’heure actuelle.</li>
             </ul>
             <p>Le temps total continue de s’écouler pendant les pauses et tant que vous n’avez pas lancé l’atelier suivant. Chaque atelier conserve l’heure de fin prévue au planning initial : démarré plus tôt, il dure plus longtemps ; démarré plus tard, il dure moins longtemps. Les ateliers suivants ne sont pas décalés.</p>
 
@@ -192,18 +216,18 @@
 
             <h3>6. Bon à savoir</h3>
             <ul>
-                <li>La barre de progression du bas montre l’avancement de la phase en cours (atelier ou pause), pas celui de la session entière.</li>
+                <li>La barre de progression de la carte montre l’avancement de la phase en cours (atelier ou pause), pas celui de la session entière. La frise fixe en bas de page montre le déroulé complet de la session.</li>
                 <li>Si vous restez sur l’écran de fin de pause sans cliquer, l’application attend et le temps total continue de diminuer.</li>
                 <li>Prendre de l’avance sur une transition allonge l’atelier suivant ; prendre du retard le raccourcit. Les ateliers suivants restent sur le planning initial.</li>
                 <li>Le menu <strong>☰</strong> en haut à droite permet de rouvrir ce manuel, de tester la sirène et de régler l’opacité du filtre de fond (85 % par défaut, rendu actuel).</li>
             </ul>
-            <p><strong>Exemple concret :</strong> dans le planning de 90 minutes, l’atelier 2 est prévu de 15:50 à 26:40. Si vous le lancez à 12:00 (transition 1 écourtée), il finit quand même à 26:40 : il dure 14:40. Si vous le lancez à 20:00, il finit toujours à 26:40 : il dure 6:40. Dans les deux cas, la transition 2 reste prévue à 26:40 et l’atelier 3 à 31:40. Seul l’atelier dont l’heure de démarrage change voit sa durée s’ajuster ; les suivants restent sur le planning initial.</p>
+            <p><strong>Exemple concret :</strong> dans le planning de 120 minutes, l’atelier 2 est prévu de 20:00 à 35:00. Si vous le lancez à 17:00 (transition 1 écourtée), il finit quand même à 35:00 : il dure 18:00. Si vous le lancez à 24:00, il finit toujours à 35:00 : il dure 11:00. Dans les deux cas, la transition 2 reste prévue à 35:00 et l’atelier 3 à 40:00. Seul l’atelier dont l’heure de démarrage change voit sa durée s’ajuster ; les suivants restent sur le planning initial.</p>
 
             <h3>7. Pour l’organisateur</h3>
-            <p>Les paramètres (durée totale, nombre d’ateliers, durée des pauses, avertissement et sirène) sont définis par les constantes en haut de <code>script.js</code>. La configuration actuelle comporte 6 ateliers, des pauses de 5 minutes, un avertissement 5 minutes avant la fin d’un atelier et une sirène de 10 secondes.</p>
-            <p>Le titre et le sous-titre se configurent dans <code>conf.js</code>. L’image de fond est <code>background.jpg</code> ; son filtre se règle avec la réglette du menu <strong>☰</strong>.</p>
-            <p>La durée totale doit rester supérieure au cumul des pauses (5 × 5 minutes) pour que les 6 ateliers disposent d’une durée utile.</p>
-            <p>Le bouton <strong>Debug 15s</strong> du menu <strong>☰</strong> lance une session de test courte : 6 ateliers de 15 secondes et des transitions de 15 secondes. Il est désactivé dès qu’une session est en cours.</p>
+            <p>Les paramètres de session sont définis dans <code>conf.js</code> : durée totale, nombre d’ateliers, durée des transitions, avertissement, durée de la sirène et heure de démarrage par défaut. La configuration actuelle comporte 120 minutes au total, 6 ateliers et une transition de 5 minutes après chaque atelier (y compris le dernier), soit 15 minutes par atelier. L’avertissement est de 5 minutes avant la fin d’un atelier et la sirène dure 10 secondes.</p>
+            <p>Le titre et le sous-titre se configurent également dans <code>conf.js</code>. L’image de fond est <code>background.jpg</code> ; son filtre se règle avec la réglette du menu <strong>☰</strong>.</p>
+            <p>La durée totale doit rester supérieure au cumul des transitions (6 × 5 minutes) pour que les 6 ateliers disposent d’une durée utile.</p>
+            <p>Le bouton <strong>Debug 15s</strong> du menu <strong>☰</strong> lance une session de test courte : 6 ateliers de 15 secondes et 6 transitions de 15 secondes, soit 3 minutes au total. Il est désactivé dès qu’une session est en cours.</p>
         </div>
 
         <div class="help-footer">
