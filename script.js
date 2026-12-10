@@ -12,6 +12,7 @@ const SIREN_DURATION = 10000; // 10s
 const WARNING_BEFORE_TRANSITION = 5; // min
 const FIREWORKS_DURATION = 10000; // 10s
 const ATELIER_COUNTDOWN_SECS = 5; // compte a rebours avant la transition
+const DEFAULT_SCHEDULE_TIME = '09:50'; // heure proposee par defaut
 
 // Duree de reference d'un atelier dans le planning initial (ateliers de meme duree).
 // Sert a calculer les heures de fin fixes de chaque atelier.
@@ -65,6 +66,12 @@ let timerInterval = null;
 let scheduleInterval = null;
 let clockInterval = null;
 let lastClockText = '';
+let sessionActive = false;
+
+const BG_FILTER_STORAGE_KEY = 'backgroundFilterOpacity';
+const BG_FILTER_BASE_A = 0.82;
+const BG_FILTER_BASE_B = 0.88;
+const BG_FILTER_DEFAULT = 85; // opacite actuelle du filtre (moyenne du degrade)
 
 // ---- Elements DOM ----------------------------------------------------
 const timerEl = document.getElementById('timer');
@@ -93,11 +100,16 @@ const scheduleZoneEl = document.getElementById('scheduleZone');
 const scheduleTimerHmEl = document.getElementById('scheduleHm');
 const cancelBtn = document.getElementById('cancelBtn');
 
-const stopControlsEl = document.getElementById('stopControls');
 const stopBtn = document.getElementById('stopBtn');
 const stopModalEl = document.getElementById('stopModal');
 const modalCancelBtn = document.getElementById('modalCancelBtn');
 const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+
+const menuBtn = document.getElementById('menuBtn');
+const appMenuEl = document.getElementById('appMenu');
+const topActionsEl = document.querySelector('.top-actions');
+const bgFilterSlider = document.getElementById('bgFilterSlider');
+const bgFilterValue = document.getElementById('bgFilterValue');
 
 const helpBtn = document.getElementById('helpBtn');
 const helpModalEl = document.getElementById('helpModal');
@@ -599,11 +611,7 @@ function formatTime(seconds) {
 }
 
 function defaultScheduleTime() {
-    const d = new Date();
-    d.setMinutes(d.getMinutes() + 30);
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
+    return DEFAULT_SCHEDULE_TIME;
 }
 
 // Remplit les deux listes deroulantes avec un format 24 h strict.
@@ -670,7 +678,6 @@ function showSessionUI() {
     statusCardEl.classList.remove('hidden');
     infoGridEl.classList.remove('hidden');
     progressBar.style.display = '';
-    stopControlsEl.classList.remove('hidden');
     hideNextControls();
     document.body.classList.remove('warning-mode');
 }
@@ -682,7 +689,6 @@ function showScheduleUI() {
     progressBar.style.display = 'none';
     scheduleZoneEl.classList.remove('hidden');
     scheduleBtn.classList.add('active');
-    stopControlsEl.classList.add('hidden');
     hideNextControls();
     document.body.classList.remove('warning-mode');
 }
@@ -696,9 +702,15 @@ function showDefaultUI() {
     scheduleBtn.classList.remove('active');
     timeHour.disabled = false;
     timeMinute.disabled = false;
-    stopControlsEl.classList.add('hidden');
     hideNextControls();
     document.body.classList.remove('warning-mode');
+}
+
+// Etat du bouton "Arreter la session" dans le menu.
+function setSessionActive(active) {
+    sessionActive = !!active;
+    stopBtn.disabled = !sessionActive;
+    testSirenBtn.disabled = sessionActive;
 }
 
 // Affiche/cache le bouton "atelier suivant" : on toggle la classe .hidden du contenaire parent
@@ -803,9 +815,11 @@ function tick() {
 // ---- Actions ---------------------------------------------------------
 function startSession(plan = NORMAL_PLAN) {
     initAudio();
+    closeAppMenu();
     currentPlan = plan;
     state.debug = !!plan.debug;
     debugBtn.disabled = true;
+    setSessionActive(true);
     stopFireworks();
     if (scheduleInterval) { clearInterval(scheduleInterval); scheduleInterval = null; }
 
@@ -833,6 +847,8 @@ function startSession(plan = NORMAL_PLAN) {
 
 function scheduleStart() {
     if (state.sessionStarted) return;
+    closeAppMenu();
+    setSessionActive(false);
     const parts = getScheduleTime().split(':');
     const hh = parseInt(parts[0], 10);
     const mm = parseInt(parts[1], 10);
@@ -868,6 +884,7 @@ function cancelSchedule() {
     state.scheduling = false;
     state.scheduledStart = null;
     debugBtn.disabled = false;
+    setSessionActive(false);
     saveState();
     showDefaultUI();
 }
@@ -910,6 +927,7 @@ function finishSession(withFireworks = false) {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     stopSiren();
     debugBtn.disabled = false;
+    setSessionActive(false);
     hideAtelierSplash();
     if (withFireworks) startFireworks();
     phaseEl.textContent = "Séminaire Terminé";
@@ -943,6 +961,7 @@ function bootstrap(loaded) {
 
     if (!loaded) {
         debugBtn.disabled = false;
+        setSessionActive(false);
         resetUI();
         showDefaultUI();
         return;
@@ -958,6 +977,7 @@ function bootstrap(loaded) {
         state.atelierStartTime = loaded.atelierStartTime || new Date().getTime();
         state.transitionSignaled = !!loaded.transitionSignaled;
         debugBtn.disabled = true;
+        setSessionActive(true);
 
         showSessionUI();
 
@@ -986,6 +1006,7 @@ function bootstrap(loaded) {
         state.scheduling = true;
         state.scheduledStart = loaded.scheduledStart;
         debugBtn.disabled = true;
+        setSessionActive(false);
         showScheduleUI();
         if (scheduleInterval) clearInterval(scheduleInterval);
         scheduleInterval = setInterval(updateScheduleTimer, 1000);
@@ -996,6 +1017,7 @@ function bootstrap(loaded) {
     currentPlan = NORMAL_PLAN;
     state.debug = false;
     debugBtn.disabled = false;
+    setSessionActive(false);
     resetUI();
     showDefaultUI();
 }
@@ -1017,10 +1039,72 @@ function resetUI() {
     document.body.classList.remove('warning-mode');
 }
 
-function openStopModal() { stopModalEl.classList.remove('hidden'); }
-function closeStopModal() { stopModalEl.classList.add('hidden'); }
+function openAppMenu() {
+    appMenuEl.classList.remove('hidden');
+    menuBtn.setAttribute('aria-expanded', 'true');
+}
+function closeAppMenu(focusMenu = false) {
+    appMenuEl.classList.add('hidden');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    if (focusMenu) menuBtn.focus();
+}
+function toggleAppMenu() {
+    if (appMenuEl.classList.contains('hidden')) openAppMenu();
+    else closeAppMenu();
+}
+
+// Opacite du filtre sombre pose sur l'image de fond.
+// 85 % = rendu actuel (degrade 0,82 -> 0,88). 0 % = transparent, 100 % = opaque.
+function applyBackgroundFilter(value) {
+    let v = Number(value);
+    if (!Number.isFinite(v)) v = BG_FILTER_DEFAULT;
+    v = Math.min(100, Math.max(0, v));
+
+    let a, b;
+    if (v <= BG_FILTER_DEFAULT) {
+        const ratio = v / BG_FILTER_DEFAULT;
+        a = BG_FILTER_BASE_A * ratio;
+        b = BG_FILTER_BASE_B * ratio;
+    } else {
+        const ratio = (v - BG_FILTER_DEFAULT) / (100 - BG_FILTER_DEFAULT);
+        a = BG_FILTER_BASE_A + (1 - BG_FILTER_BASE_A) * ratio;
+        b = BG_FILTER_BASE_B + (1 - BG_FILTER_BASE_B) * ratio;
+    }
+
+    document.documentElement.style.setProperty('--bg-filter-a', a.toFixed(3));
+    document.documentElement.style.setProperty('--bg-filter-b', b.toFixed(3));
+    if (bgFilterValue) bgFilterValue.textContent = `${Math.round(v)} %`;
+}
+
+function readBackgroundFilter() {
+    try {
+        const raw = localStorage.getItem(BG_FILTER_STORAGE_KEY);
+        if (raw === null) return BG_FILTER_DEFAULT;
+        const value = Number(raw);
+        return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : BG_FILTER_DEFAULT;
+    } catch (e) {
+        return BG_FILTER_DEFAULT;
+    }
+}
+
+function initBackgroundFilter() {
+    const value = readBackgroundFilter();
+    if (bgFilterSlider) bgFilterSlider.value = String(Math.round(value));
+    applyBackgroundFilter(value);
+}
+
+function openStopModal() {
+    closeAppMenu();
+    stopModalEl.classList.remove('hidden');
+    modalCancelBtn.focus();
+}
+function closeStopModal() {
+    stopModalEl.classList.add('hidden');
+    menuBtn.focus();
+}
 
 function openHelpModal() {
+    closeAppMenu();
     helpModalEl.classList.remove('hidden');
     document.body.classList.add('help-open');
     helpCloseIcon.focus();
@@ -1028,17 +1112,19 @@ function openHelpModal() {
 function closeHelpModal() {
     helpModalEl.classList.add('hidden');
     document.body.classList.remove('help-open');
-    helpBtn.focus();
+    menuBtn.focus();
 }
 
 // Annule toute la session, arrete les timers et la sirene, remet l'UI a zero
 function stopSession() {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (scheduleInterval) { clearInterval(scheduleInterval); scheduleInterval = null; }
+    closeAppMenu();
     stopSiren();
     stopFireworks();
     hideAtelierSplash();
     debugBtn.disabled = false;
+    setSessionActive(false);
     currentPlan = NORMAL_PLAN;
 
     state.sessionStarted = false;
@@ -1059,10 +1145,19 @@ function stopSession() {
 }
 
 async function initApp() {
-    applyConfig(); // <-- Ajouter cette ligne
+    applyConfig();
     fillTimeSelectors();
+    initBackgroundFilter();
     bootstrap(loadState());
     startCurrentClock();
+
+    menuBtn.addEventListener('click', toggleAppMenu);
+
+    bgFilterSlider.addEventListener('input', () => {
+        const value = Number(bgFilterSlider.value);
+        applyBackgroundFilter(value);
+        try { localStorage.setItem(BG_FILTER_STORAGE_KEY, String(value)); } catch (e) {}
+    });
 
     startBtn.addEventListener('click', () => {
         initAudio();
@@ -1078,6 +1173,7 @@ async function initApp() {
     nextBtn.addEventListener('click', nextAtelier);
 
     debugBtn.addEventListener('click', () => {
+        closeAppMenu();
         initAudio();
         startSession(DEBUG_PLAN);
     });
@@ -1087,6 +1183,7 @@ async function initApp() {
     });
 
     testSirenBtn.addEventListener('click', () => {
+        closeAppMenu();
         initAudio();
         playChime(); // previsualisation de la sonnerie de fin d'atelier
     });
@@ -1109,12 +1206,18 @@ async function initApp() {
     stopModalEl.addEventListener('click', (e) => {
         if (e.target === stopModalEl) closeStopModal();
     });
+    document.addEventListener('click', (e) => {
+        if (appMenuEl.classList.contains('hidden')) return;
+        if (!topActionsEl || !topActionsEl.contains(e.target)) closeAppMenu();
+    });
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (!helpModalEl.classList.contains('hidden')) {
             closeHelpModal();
         } else if (!stopModalEl.classList.contains('hidden')) {
             closeStopModal();
+        } else if (!appMenuEl.classList.contains('hidden')) {
+            closeAppMenu(true);
         }
     });
 }
@@ -1129,6 +1232,7 @@ function applyConfig() {
     const config = window.APP_CONFIG || {};
     const titleEl = document.querySelector('h1');
     const subtitleEl = document.querySelector('p.subtitle');
+    const helpSubtitleEl = document.querySelector('.help-subtitle');
 
     if (titleEl && config.title) {
         titleEl.textContent = config.title;
@@ -1136,5 +1240,8 @@ function applyConfig() {
     }
     if (subtitleEl && config.subtitle) {
         subtitleEl.textContent = config.subtitle;
+    }
+    if (helpSubtitleEl && config.title) {
+        helpSubtitleEl.textContent = `${config.title} — guide rapide`;
     }
 }

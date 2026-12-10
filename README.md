@@ -13,18 +13,28 @@ Gestionnaire de temps pour une rotation de séminaire : ateliers, transitions, s
 - **Compte à rebours rouge 5 → 1** sur les 5 dernières secondes de chaque atelier.
 - **Feu d'artifice silencieux plein écran de 10 secondes** à la fin de chaque atelier, y compris le dernier.
 - Indicateurs : atelier en cours, temps restant total et durée réelle de l'atelier.
-- **Manuel d'utilisation intégré** via le bouton **?**.
-- **Mode debug** : 6 ateliers de 15 s et transitions de 15 s.
+- **Manuel d'utilisation intégré** via le menu **☰**.
+- **Mode debug** : 6 ateliers de 15 s et transitions de 15 s, accessible depuis le menu.
+- **Réglette d'opacité du filtre de fond**, mémorisée dans le navigateur.
 
 ## Utilisation
 
 ### Démarrer une session
 
 - **Démarrer la session** : lance immédiatement l'atelier 1.
-- **Démarrer à :** : choisissez l'heure et les minutes en **24 h**, puis cliquez sur le bouton. Un compte à rebours s'affiche et la session démarre automatiquement.
+- **Démarrer à :** : choisissez l'heure et les minutes en **24 h**, puis cliquez sur le bouton. L'heure proposée par défaut est **09:50** et reste modifiable. Un compte à rebours s'affiche et la session démarre automatiquement.
 - Si l'heure est déjà passée, le démarrage est programmé pour le lendemain.
 - **Annuler la programmation** : annule le démarrage programmé.
-- **Test Sirène** : joue la sirène de fin de phase pendant 10 secondes.
+
+### Menu ☰
+
+Le menu en haut à droite regroupe :
+
+- le **manuel d'utilisation** ;
+- **Test Sirène** : joue la sirène de fin de phase pendant 10 secondes (grisé pendant une session) ;
+- le bouton **Arrêter la session**, rouge et grisé tant qu'aucune session n'est active ;
+- le bouton **Debug 15s** ;
+- la **réglette d'opacité du filtre de fond** (0 % à 100 %, 85 % par défaut), dont la valeur est enregistrée dans le navigateur.
 
 ### Déroulement
 
@@ -39,19 +49,21 @@ Gestionnaire de temps pour une rotation de séminaire : ateliers, transitions, s
 
 ### Arrêter ou reprendre
 
-- **Arrêter la session** : demande une confirmation, puis réinitialise les chronomètres, les ateliers, la programmation et la sirène. Cette action est irréversible.
+- **Arrêter la session** : dans le menu **☰**, demande une confirmation, puis réinitialise les chronomètres, les ateliers, la programmation et la sirène. Le bouton est grisé tant qu'aucune session n'est active. Cette action est irréversible.
 - **Rafraîchissement** : la progression est enregistrée dans le navigateur. Recharger la page reprend la session au bon moment.
 - **Fermeture de l'onglet** : la session n'est pas mise en pause. Le temps continue de s'écouler et la reprise tient compte du temps écoulé.
 
 ### Mode debug
 
-- Le bouton **Debug 15s**, en bas à droite, lance une session de test courte : **6 ateliers de 15 secondes** et **5 transitions de 15 secondes** (2 min 45 au total).
+- Le bouton **Debug 15s** du menu **☰** lance une session de test courte : **6 ateliers de 15 secondes** et **5 transitions de 15 secondes** (2 min 45 au total).
 - Il est désactivé dès qu'une session est en cours, puis réactivé à la fin ou après un arrêt.
 - Ce mode est réservé aux tests de l'enchaînement.
 
 ## Configuration
 
-Les paramètres sont définis par les constantes en haut de [`script.js`](script.js) :
+Le titre et le sous-titre de l'application sont définis dans [`conf.js`](conf.js).
+
+Les paramètres de session sont définis par les constantes en haut de [`script.js`](script.js) :
 
 - `TOTAL_SESSION_MINS` : durée totale de la session (90 minutes) ;
 - `TRANSITION_MINS` : durée d'une transition (5 minutes) ;
@@ -63,7 +75,7 @@ La durée totale doit rester supérieure au cumul des pauses (5 × 5 minutes) po
 
 ## Déploiement
 
-Application **100 % statique**, sans build ni dépendance serveur. Servez `index.html`, `script.js` et `style.css` depuis un serveur HTTP statique, ou ouvrez `index.html` dans un navigateur.
+Application **100 % statique**, sans build ni dépendance serveur. Servez `index.html`, `script.js`, `style.css`, `conf.js` et `background.jpg` depuis un serveur HTTP statique, ou ouvrez `index.html` dans un navigateur.
 
 L'archive de déploiement est disponible dans la release GitHub du projet.
 
@@ -73,5 +85,7 @@ L'archive de déploiement est disponible dans la release GitHub du projet.
 index.html
 script.js
 style.css
+conf.js
+background.jpg
 README.md
 ```

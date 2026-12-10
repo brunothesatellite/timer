@@ -1,4 +1,4 @@
 window.APP_CONFIG = {
-    title: "Rotation Séminaire",
-    subtitle: "Gestionnaire de temps intelligent"
+    title: "Defence Digital France & Export",
+    subtitle: "Engineering Delivery Seminar"
 };
